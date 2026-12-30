@@ -3,7 +3,8 @@ const path = require("path");
 const cookieParser = require("cookie-parser");
 const expressSession = require("express-session");
 const passport = require("passport");
-const MongoStore = require("connect-mongo");
+const mongoStorePkg = require("connect-mongo");
+const MongoStore = mongoStorePkg.MongoStore || mongoStorePkg.default || mongoStorePkg;
 
 require("dotenv").config();
 
