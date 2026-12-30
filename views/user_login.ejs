@@ -1,64 +1,124 @@
 <%- include('./partials/header'); %>
 
-<body class="min-h-screen w-screen flex items-center justify-center bg-gradient-to-b from-emerald-50 via-slate-50 to-gray-100">
-  <div class="w-full max-w-4xl px-4">
-    <div class="bg-white rounded-3xl shadow-xl border border-gray-100 overflow-hidden flex flex-col md:flex-row">
-      <!-- Left: brand + image -->
-      <div class="hidden md:flex md:w-1/2 bg-gradient-to-br from-emerald-600 via-emerald-500 to-teal-500 text-white p-6 flex-col justify-between">
-        <div class="space-y-3">
-          <h2 class="text-2xl font-bold tracking-tight">Blinkit</h2>
-          <p class="text-sm text-emerald-50">Instant groceries, delivered in minutes.</p>
+<body class="min-h-screen w-full flex items-center justify-center bg-gradient-to-br from-[#ECFDF5] via-[#F6FAF8] to-[#E6F4EE] px-4 py-8">
+  <div class="w-full max-w-5xl">
+    <div class="bg-white rounded-[28px] shadow-[0_20px_60px_rgba(4,120,87,0.10)] border border-emerald-100/80 overflow-hidden grid grid-cols-1 md:grid-cols-12">
+      <!-- Left: MintCart Brand Showcase -->
+      <div class="md:col-span-7 bg-[#ECFDF5] p-8 sm:p-10 flex flex-col justify-between relative overflow-hidden">
+        <!-- Soft decorative circles -->
+        <div class="absolute -top-20 -right-20 w-64 h-64 rounded-full bg-emerald-200/40 blur-3xl pointer-events-none"></div>
+        <div class="absolute -bottom-24 -left-16 w-72 h-72 rounded-full bg-teal-200/35 blur-3xl pointer-events-none"></div>
+
+        <!-- Logo lockup matching MintCart brand -->
+        <div class="relative z-10 space-y-2">
+          <div class="inline-flex items-center gap-3">
+            <span class="w-11 h-11 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shadow-md shadow-emerald-600/25">
+              <i class="ri-shopping-basket-2-line text-2xl"></i>
+            </span>
+            <span class="text-3xl font-extrabold tracking-tight text-emerald-700">Mint<span class="text-emerald-900">Cart</span></span>
+          </div>
+          <p class="text-sm sm:text-base font-medium text-emerald-800/85">
+            Fresh essentials. Delivered in minutes.
+          </p>
         </div>
-        <div class="mt-4 flex-1 flex items-center justify-center">
-          <div class="relative w-full max-w-xs aspect-[4/5] rounded-2xl overflow-hidden shadow-lg border border-emerald-300/40 bg-emerald-700/30">
-            <img src="/images/blinkit.png" alt="Blinkit preview"
-              class="w-full h-full object-contain" />
+
+        <!-- Real product bento preview -->
+        <div class="relative z-10 my-8 grid grid-cols-2 gap-3.5 max-w-md">
+          <div class="bg-white rounded-2xl p-3 border border-emerald-100 shadow-sm hover:-translate-y-0.5 transition">
+            <div class="aspect-square bg-[#F8FAFC] rounded-xl overflow-hidden flex items-center justify-center p-2">
+              <img src="/images/products/paalak-ke-patte.jpg" alt="Fresh spinach" class="w-full h-full object-contain">
+            </div>
+            <div class="mt-2 flex items-center justify-between">
+              <span class="text-xs font-bold text-slate-800">Farm Greens</span>
+              <span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">10 min</span>
+            </div>
+          </div>
+          <div class="bg-white rounded-2xl p-3 border border-emerald-100 shadow-sm translate-y-4 hover:translate-y-3.5 transition">
+            <div class="aspect-square bg-[#F8FAFC] rounded-xl overflow-hidden flex items-center justify-center p-2">
+              <img src="/images/products/fresh-milk.jpg" alt="Fresh milk" class="w-full h-full object-contain">
+            </div>
+            <div class="mt-2 flex items-center justify-between">
+              <span class="text-xs font-bold text-slate-800">Fresh Dairy</span>
+              <span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">Chilled</span>
+            </div>
+          </div>
+          <div class="bg-white rounded-2xl p-3 border border-emerald-100 shadow-sm hover:-translate-y-0.5 transition">
+            <div class="aspect-square bg-[#F8FAFC] rounded-xl overflow-hidden flex items-center justify-center p-2">
+              <img src="/images/products/classic-paneer.jpg" alt="Classic paneer" class="w-full h-full object-contain">
+            </div>
+            <div class="mt-2 flex items-center justify-between">
+              <span class="text-xs font-bold text-slate-800">Soft Paneer</span>
+              <span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">Pure</span>
+            </div>
+          </div>
+          <div class="bg-white rounded-2xl p-3 border border-emerald-100 shadow-sm translate-y-4 hover:translate-y-3.5 transition">
+            <div class="aspect-square bg-[#F8FAFC] rounded-xl overflow-hidden flex items-center justify-center p-2">
+              <img src="/images/products/spicy-potato-chips.jpg" alt="Spicy potato chips" class="w-full h-full object-contain">
+            </div>
+            <div class="mt-2 flex items-center justify-between">
+              <span class="text-xs font-bold text-slate-800">Quick Snacks</span>
+              <span class="text-[10px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full">20% off</span>
+            </div>
           </div>
         </div>
-        <div class="mt-6 space-y-2 text-xs text-emerald-100">
-          <p class="flex items-center gap-2">
-            <i class="ri-time-flash-line text-base"></i>
-            <span>Reorder your favourites in a single tap.</span>
-          </p>
-          <p class="flex items-center gap-2">
-            <i class="ri-shield-check-line text-base"></i>
-            <span>Secure Google sign-in · Demo project.</span>
-          </p>
+
+        <!-- Value bullets -->
+        <div class="relative z-10 flex flex-wrap items-center gap-4 text-xs font-semibold text-emerald-800/90 pt-4">
+          <span class="inline-flex items-center gap-1.5">
+            <i class="ri-flashlight-fill text-emerald-600 text-sm"></i> 10–15 min delivery
+          </span>
+          <span class="inline-flex items-center gap-1.5">
+            <i class="ri-shield-check-line text-emerald-600 text-sm"></i> Quality guaranteed
+          </span>
+          <span class="inline-flex items-center gap-1.5">
+            <i class="ri-secure-payment-line text-emerald-600 text-sm"></i> Secure payments
+          </span>
         </div>
       </div>
 
-      <!-- Right: login content -->
-      <div class="w-full md:w-1/2 p-7 sm:p-8 flex flex-col justify-center">
-        <div class="flex items-center gap-3 mb-6">
-          <div class="h-11 w-11 rounded-2xl bg-emerald-50 border border-emerald-100 flex items-center justify-center">
-            <i class="ri-user-smile-line text-emerald-700 text-xl"></i>
-          </div>
-          <div>
-            <h1 class="text-xl sm:text-2xl font-bold text-gray-900 leading-tight">Welcome back</h1>
-            <p class="text-sm text-gray-500 mt-1">Sign in to continue shopping on Blinkit.</p>
-          </div>
-        </div>
-
-        <div class="bg-gray-50 border border-gray-100 rounded-2xl p-4 mb-5">
-          <p class="text-sm text-gray-800">
-            Use your Google account for a quick, one-tap login.
-          </p>
-          <p class="text-xs text-gray-500 mt-1.5">
-            We only access basic profile details (name, email) for this demo app.
+      <!-- Right: Sign-in Panel -->
+      <div class="md:col-span-5 p-8 sm:p-10 flex flex-col justify-center bg-white">
+        <div class="mb-8">
+          <span class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 border border-emerald-100 px-3 py-1 rounded-full mb-4">
+            <i class="ri-sparkling-line"></i> Express grocery store
+          </span>
+          <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight leading-tight">
+            Welcome to MintCart
+          </h1>
+          <p class="text-sm text-slate-500 mt-2">
+            Sign in to browse fresh groceries, manage your cart, and reorder essentials in a tap.
           </p>
         </div>
 
         <a href="/auth/google"
-          class="block w-full text-center bg-black text-white font-semibold py-3.5 px-4 rounded-xl hover:bg-black/90 transition shadow-sm">
-          <span class="inline-flex items-center justify-center gap-2">
-            <i class="ri-google-fill text-lg"></i>
-            Continue with Google
-          </span>
+          class="w-full inline-flex items-center justify-center gap-3 bg-white hover:bg-slate-50 text-slate-800 font-bold text-sm py-3.5 px-5 rounded-2xl border-2 border-slate-200 hover:border-emerald-400 shadow-sm transition">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="#4285F4" d="M23.52 12.27c0-.85-.08-1.68-.22-2.48H12v4.69h6.46a5.52 5.52 0 0 1-2.4 3.62v3h3.88c2.27-2.09 3.58-5.17 3.58-8.83z"/>
+            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.94-2.9l-3.88-3c-1.07.72-2.45 1.15-4.06 1.15-3.12 0-5.77-2.11-6.72-4.95H1.27v3.1A12 12 0 0 0 12 24z"/>
+            <path fill="#FBBC05" d="M5.28 14.3a7.2 7.2 0 0 1 0-4.6V6.6H1.27a12 12 0 0 0 0 10.8l4.01-3.1z"/>
+            <path fill="#EA4335" d="M12 4.75c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.27 6.6l4.01 3.1C6.23 6.86 8.88 4.75 12 4.75z"/>
+          </svg>
+          <span>Continue with Google</span>
         </a>
 
-        <p class="mt-4 text-center text-[11px] text-gray-500">
-          By continuing, you agree to Blinkit's Terms & Privacy Policy.
+        <div class="mt-6 bg-emerald-50/70 border border-emerald-100 rounded-2xl p-4 space-y-1.5">
+          <p class="text-xs font-bold text-emerald-900 flex items-center gap-1.5">
+            <i class="ri-lock-2-line text-emerald-600"></i> One-tap secure sign-in
+          </p>
+          <p class="text-[11px] text-emerald-800/75 leading-relaxed">
+            We only access your basic profile (name and email) to personalize your MintCart orders and delivery addresses.
+          </p>
+        </div>
+
+        <p class="mt-6 text-center text-[11px] text-slate-400">
+          By continuing, you agree to MintCart's Terms of Service &amp; Privacy Policy.
         </p>
+
+        <div class="mt-6 pt-5 border-t border-slate-100 text-center">
+          <a href="/admin/login" class="text-xs font-semibold text-slate-400 hover:text-emerald-700 transition">
+            Store admin? Sign in here →
+          </a>
+        </div>
       </div>
     </div>
   </div>

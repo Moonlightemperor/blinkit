@@ -1,238 +1,438 @@
 <%- include('./partials/header'); %>
 
-    <style>
-        .swiper-container {
-            width: 100%;
-            max-width: 640px;
-            position: relative;
-        }
+<style>
+    .mint-hero-swiper {
+        width: 100%;
+        position: relative;
+    }
+    .mint-hero-swiper .swiper-slide {
+        height: auto;
+    }
+    .mint-hero-swiper .swiper-pagination {
+        bottom: 12px !important;
+    }
+    .mint-hero-swiper .swiper-pagination-bullet {
+        background-color: rgba(255, 255, 255, 0.55);
+        opacity: 1;
+        width: 7px;
+        height: 7px;
+        transition: all 0.25s ease;
+    }
+    .mint-hero-swiper .swiper-pagination-bullet-active {
+        background-color: #ffffff;
+        width: 22px;
+        border-radius: 9999px;
+    }
+</style>
 
-        .swiper-slide {
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            width: 100%;
-            height: 200px;
-        }
+<body class="bg-[#F6FAF8] text-slate-900 font-sans antialiased min-h-screen flex flex-col">
+    <!-- Sticky Top Navigation Bar -->
+    <header class="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-emerald-100/80 shadow-[0_1px_12px_rgba(4,120,87,0.04)]">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-4">
+            <!-- Brand + Delivery ETA -->
+            <div class="flex items-center gap-4 flex-shrink-0">
+                <a href="/" class="flex items-center gap-2.5 group">
+                    <span class="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-200/70 flex items-center justify-center shadow-sm group-hover:bg-emerald-600 transition">
+                        <i class="ri-shopping-basket-2-line text-xl text-emerald-700 group-hover:text-white transition"></i>
+                    </span>
+                    <div class="leading-tight">
+                        <span class="text-xl font-extrabold tracking-tight text-emerald-700">Mint<span class="text-emerald-900">Cart</span></span>
+                        <span class="hidden sm:block text-[10px] font-medium text-emerald-700/75 -mt-0.5 tracking-wide">FRESH ESSENTIALS</span>
+                    </div>
+                </a>
 
-        .swiper-pagination {
-            bottom: 10px !important;
-        }
-
-        .swiper-pagination-bullet {
-            background-color: #059669;
-            opacity: 0.35;
-        }
-
-        .swiper-pagination-bullet-active {
-            background-color: #059669;
-            opacity: 1;
-        }
-    </style>
-
-    <body class="bg-gradient-to-b from-emerald-50 via-slate-50 to-gray-100 font-sans antialiased">
-        <div class="max-w-5xl mx-auto px-4 py-4 space-y-6">
-            <!-- Top bar -->
-            <div class="flex items-center justify-between">
-                <div>
-                    <h1 class="text-2xl font-bold tracking-tight text-gray-900">Blinkit</h1>
-                    <p class="text-xs text-gray-500">Groceries delivered in minutes</p>
-                </div>
-                <div class="flex items-center gap-3">
-                    <a href="/users/profile"
-                        class="hidden sm:inline-flex items-center gap-2 px-3 py-2 text-xs font-medium text-gray-600 bg-white border border-gray-200 rounded-full shadow-sm hover:bg-gray-50 transition">
-                        <i class="ri-user-line text-base"></i>
-                        <span>Profile</span>
-                    </a>
-                    <a href="/users/logout"
-                        class="hidden sm:inline-flex items-center gap-2 px-3 py-2 text-xs font-medium text-gray-600 bg-white border border-gray-200 rounded-full shadow-sm hover:bg-red-50 hover:text-red-600 hover:border-red-200 transition">
-                        <i class="ri-logout-box-r-line text-base"></i>
-                        <span>Logout</span>
-                    </a>
-                    <% if (typeof cartCount !== 'undefined' && cartCount > 0) { %>
-                        <a href="/cart"
-                            class="relative inline-flex items-center justify-center px-4 py-2 text-sm font-semibold text-white bg-emerald-600 rounded-full shadow-md hover:bg-emerald-700">
-                            <i class="ri-shopping-cart-2-line mr-2 text-lg"></i>
-                            Cart
-                            <span
-                                class="ml-2 inline-flex items-center justify-center w-5 h-5 text-[11px] font-bold bg-white text-emerald-700 rounded-full">
-                                <%= cartCount %>
-                            </span>
-                        </a>
-                    <% } %>
+                <div class="hidden md:flex items-center gap-2 pl-4 border-l border-slate-200">
+                    <span class="w-8 h-8 rounded-full bg-emerald-50 flex items-center justify-center text-emerald-600">
+                        <i class="ri-flashlight-fill text-base"></i>
+                    </span>
+                    <div class="leading-tight">
+                        <p class="text-xs font-bold text-slate-900">Delivery in 10–15 mins</p>
+                        <p class="text-[11px] text-slate-500">Freshly packed near you</p>
+                    </div>
                 </div>
             </div>
 
-            <!-- Search -->
-            <form action="/products/search" method="GET" class="bg-white rounded-2xl shadow-sm border border-gray-100 px-4 py-3 flex items-center gap-3">
-                <i class="ri-search-line text-gray-400 text-lg"></i>
-                <input type="text" name="q" placeholder="Search for atta, milk, snacks and more"
-                    class="w-full text-sm border-none outline-none focus:ring-0 placeholder:text-gray-400" required />
+            <!-- Desktop Search Bar -->
+            <form action="/products/search" method="GET"
+                class="hidden lg:flex items-center gap-2.5 flex-1 max-w-md bg-slate-50 hover:bg-white focus-within:bg-white border border-slate-200 focus-within:border-emerald-500 focus-within:ring-4 focus-within:ring-emerald-500/10 rounded-2xl px-4 py-2.5 transition">
+                <i class="ri-search-line text-slate-400 text-lg"></i>
+                <input type="text" name="q" placeholder="Search milk, paneer, atta, chips..."
+                    class="w-full text-sm bg-transparent border-none outline-none focus:ring-0 placeholder:text-slate-400 text-slate-800" required />
             </form>
 
-            <!-- Order Now carousel -->
-            <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-4">
-                <div class="flex items-center justify-between mb-3">
-                    <h2 class="text-base font-semibold text-gray-900">Order now</h2>
-                    <a href="/products/search" class="text-xs font-medium text-emerald-700 hover:text-emerald-800">See all</a>
-                </div>
-                <div class="flex gap-4 overflow-x-auto pb-1">
-                    <% rnproducts.forEach(function(elem){ %>
-                        <div
-                            class="min-w-[8rem] max-w-[8rem] flex-shrink-0 bg-gray-50 rounded-xl p-3 border border-gray-100 hover:border-emerald-500 transition">
-                            <div class="relative">
-                                <img src="/products/image/<%= elem._id %>?v=3"
-                                    alt="<%= elem.name %>" loading="lazy" decoding="async" class="h-24 w-full object-contain bg-white rounded-lg p-1 border border-gray-100">
+            <!-- Action Controls -->
+            <div class="flex items-center gap-2 sm:gap-2.5">
+                <a href="/users/profile"
+                    class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-emerald-50 hover:text-emerald-700 hover:border-emerald-200 transition">
+                    <i class="ri-user-3-line text-base"></i>
+                    <span class="hidden sm:inline">Profile</span>
+                </a>
+                <a href="/users/logout" title="Logout"
+                    class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-600 bg-white border border-slate-200 rounded-xl hover:bg-red-50 hover:text-red-600 hover:border-red-200 transition">
+                    <i class="ri-logout-box-r-line text-base"></i>
+                    <span class="hidden sm:inline">Logout</span>
+                </a>
+                <a href="/cart"
+                    class="relative inline-flex items-center justify-center gap-2 px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-sm shadow-emerald-600/25 transition">
+                    <i class="ri-shopping-cart-2-line text-base sm:text-lg"></i>
+                    <span>Cart</span>
+                    <% if (typeof cartCount !== 'undefined' && cartCount > 0) { %>
+                        <span class="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 text-[11px] font-extrabold bg-white text-emerald-700 rounded-full">
+                            <%= cartCount %>
+                        </span>
+                    <% } %>
+                </a>
+            </div>
+        </div>
+
+        <!-- Mobile Search Bar -->
+        <div class="lg:hidden px-4 pb-3">
+            <form action="/products/search" method="GET"
+                class="flex items-center gap-2.5 bg-slate-50 focus-within:bg-white border border-slate-200 focus-within:border-emerald-500 rounded-xl px-3.5 py-2.5 transition">
+                <i class="ri-search-line text-slate-400 text-base"></i>
+                <input type="text" name="q" placeholder="Search for atta, milk, snacks and more"
+                    class="w-full text-sm bg-transparent border-none outline-none focus:ring-0 placeholder:text-slate-400" required />
+            </form>
+        </div>
+    </header>
+
+    <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-5 space-y-7">
+        <!-- Hero Offers Carousel -->
+        <section class="relative overflow-hidden rounded-3xl shadow-md shadow-emerald-900/5">
+            <div class="swiper-container mint-hero-swiper">
+                <div class="swiper-wrapper">
+                    <!-- Slide 1: Brand Fresh -->
+                    <div class="swiper-slide">
+                        <div class="relative bg-gradient-to-br from-emerald-700 via-emerald-600 to-teal-500 text-white px-6 py-7 sm:px-10 sm:py-10 flex flex-col sm:flex-row items-center justify-between gap-6 min-h-[210px] sm:min-h-[235px]">
+                            <div class="absolute -top-16 -right-10 w-64 h-64 rounded-full bg-white/10 blur-2xl pointer-events-none"></div>
+                            <div class="relative z-10 max-w-lg text-center sm:text-left space-y-2.5">
+                                <span class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider bg-white/15 backdrop-blur px-3 py-1 rounded-full">
+                                    <i class="ri-leaf-line"></i> MintCart Fresh
+                                </span>
+                                <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight leading-tight">
+                                    Fresh essentials.<br class="hidden sm:block"> Delivered in minutes.
+                                </h1>
+                                <p class="text-xs sm:text-sm text-emerald-50/95">
+                                    Handpicked greens, farm-fresh dairy, and everyday pantry staples straight to your doorstep.
+                                </p>
+                                <div class="pt-1.5">
+                                    <a href="/products/category/Dairy"
+                                        class="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-white text-emerald-700 font-bold text-xs sm:text-sm shadow-md hover:bg-emerald-50 transition">
+                                        Shop fresh picks <i class="ri-arrow-right-line"></i>
+                                    </a>
+                                </div>
                             </div>
-                            <p class="mt-2 text-xs font-medium text-gray-900 line-clamp-2 min-h-[2.5rem]">
+                            <div class="relative z-10 hidden sm:flex items-center gap-3 flex-shrink-0">
+                                <div class="w-28 h-28 md:w-32 md:h-32 bg-white rounded-2xl p-2 shadow-xl rotate-[-4deg] border border-white/60">
+                                    <img src="/images/products/paalak-ke-patte.jpg" alt="Fresh spinach" class="w-full h-full object-contain rounded-xl">
+                                </div>
+                                <div class="w-28 h-28 md:w-32 md:h-32 bg-white rounded-2xl p-2 shadow-xl rotate-[4deg] translate-y-2 border border-white/60">
+                                    <img src="/images/products/fresh-milk.jpg" alt="Fresh milk" class="w-full h-full object-contain rounded-xl">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Slide 2: Snacks -->
+                    <div class="swiper-slide">
+                        <div class="relative bg-gradient-to-br from-orange-500 via-amber-500 to-rose-500 text-white px-6 py-7 sm:px-10 sm:py-10 flex flex-col sm:flex-row items-center justify-between gap-6 min-h-[210px] sm:min-h-[235px]">
+                            <div class="absolute -bottom-16 left-12 w-56 h-56 rounded-full bg-white/10 blur-2xl pointer-events-none"></div>
+                            <div class="relative z-10 max-w-lg text-center sm:text-left space-y-2.5">
+                                <span class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider bg-white/20 backdrop-blur px-3 py-1 rounded-full">
+                                    <i class="ri-fire-line"></i> Limited Time Offer
+                                </span>
+                                <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight leading-tight">
+                                    Flat 20% off on snacks &amp; namkeen
+                                </h2>
+                                <p class="text-xs sm:text-sm text-amber-50">
+                                    Stock up on spicy chips, crunchy bhujia, and chilled beverages for movie night.
+                                </p>
+                                <div class="pt-1.5">
+                                    <a href="/products/category/Snacks"
+                                        class="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-white text-orange-600 font-bold text-xs sm:text-sm shadow-md hover:bg-orange-50 transition">
+                                        Explore snacks <i class="ri-arrow-right-line"></i>
+                                    </a>
+                                </div>
+                            </div>
+                            <div class="relative z-10 hidden sm:flex items-center gap-3 flex-shrink-0">
+                                <div class="w-28 h-28 md:w-32 md:h-32 bg-white rounded-2xl p-2 shadow-xl rotate-[-3deg]">
+                                    <img src="/images/products/spicy-potato-chips.jpg" alt="Spicy potato chips" class="w-full h-full object-contain rounded-xl">
+                                </div>
+                                <div class="w-28 h-28 md:w-32 md:h-32 bg-white rounded-2xl p-2 shadow-xl rotate-[3deg] translate-y-2">
+                                    <img src="/images/products/aloo-bhujia.jpg" alt="Aloo bhujia" class="w-full h-full object-contain rounded-xl">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Slide 3: Pantry Staples -->
+                    <div class="swiper-slide">
+                        <div class="relative bg-gradient-to-br from-slate-900 via-emerald-900 to-teal-700 text-white px-6 py-7 sm:px-10 sm:py-10 flex flex-col sm:flex-row items-center justify-between gap-6 min-h-[210px] sm:min-h-[235px]">
+                            <div class="absolute -top-10 left-1/3 w-64 h-64 rounded-full bg-emerald-400/15 blur-2xl pointer-events-none"></div>
+                            <div class="relative z-10 max-w-lg text-center sm:text-left space-y-2.5">
+                                <span class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider bg-emerald-500/30 border border-emerald-400/30 px-3 py-1 rounded-full">
+                                    <i class="ri-shield-check-line"></i> Everyday Low Prices
+                                </span>
+                                <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight leading-tight">
+                                    Kitchen staples, always in stock
+                                </h2>
+                                <p class="text-xs sm:text-sm text-emerald-100">
+                                    Whole wheat atta, iodised salt, and personal care basics delivered fast.
+                                </p>
+                                <div class="pt-1.5">
+                                    <a href="/products/category/Grocery%20%26%20Staples"
+                                        class="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-emerald-500 text-white font-bold text-xs sm:text-sm shadow-md hover:bg-emerald-400 transition">
+                                        Stock pantry <i class="ri-arrow-right-line"></i>
+                                    </a>
+                                </div>
+                            </div>
+                            <div class="relative z-10 hidden sm:flex items-center gap-3 flex-shrink-0">
+                                <div class="w-28 h-28 md:w-32 md:h-32 bg-white rounded-2xl p-2 shadow-xl rotate-[-3deg]">
+                                    <img src="/images/products/ashirvad-aata.jpg" alt="Ashirvad aata" class="w-full h-full object-contain rounded-xl">
+                                </div>
+                                <div class="w-28 h-28 md:w-32 md:h-32 bg-white rounded-2xl p-2 shadow-xl rotate-[3deg] translate-y-2">
+                                    <img src="/images/products/iodised-salt.jpg" alt="Iodised salt" class="w-full h-full object-contain rounded-xl">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="swiper-pagination"></div>
+            </div>
+        </section>
+
+        <!-- Trust Strip -->
+        <section class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="flex items-center gap-3 bg-white border border-emerald-100/80 rounded-2xl px-4 py-3 shadow-xs">
+                <span class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center flex-shrink-0">
+                    <i class="ri-timer-flash-line text-lg"></i>
+                </span>
+                <div>
+                    <p class="text-xs font-bold text-slate-900">Express 10–15 min delivery</p>
+                    <p class="text-[11px] text-slate-500">From local store to your door</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-3 bg-white border border-emerald-100/80 rounded-2xl px-4 py-3 shadow-xs">
+                <span class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center flex-shrink-0">
+                    <i class="ri-verified-badge-line text-lg"></i>
+                </span>
+                <div>
+                    <p class="text-xs font-bold text-slate-900">Quality checked produce</p>
+                    <p class="text-[11px] text-slate-500">Freshness guaranteed on every order</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-3 bg-white border border-emerald-100/80 rounded-2xl px-4 py-3 shadow-xs">
+                <span class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center flex-shrink-0">
+                    <i class="ri-secure-payment-line text-lg"></i>
+                </span>
+                <div>
+                    <p class="text-xs font-bold text-slate-900">Secure Razorpay checkout</p>
+                    <p class="text-[11px] text-slate-500">UPI, cards &amp; wallets supported</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Category Quick Pills -->
+        <% const categoryKeys = Object.keys(products); %>
+        <% if (categoryKeys.length > 0) { %>
+            <section class="space-y-3">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-base sm:text-lg font-bold text-slate-900">Shop by category</h2>
+                    <a href="/products/search" class="text-xs font-semibold text-emerald-700 hover:text-emerald-800 inline-flex items-center gap-1">
+                        View all <i class="ri-arrow-right-s-line text-sm"></i>
+                    </a>
+                </div>
+                <div class="flex items-center gap-2.5 overflow-x-auto scrollbar-none pb-1">
+                    <% categoryKeys.forEach(function(cat) {
+                        const lc = cat.toLowerCase();
+                        let icon = 'ri-shopping-bag-3-line';
+                        if (lc.includes('dairy')) icon = 'ri-drop-line';
+                        else if (lc.includes('snack')) icon = 'ri-restaurant-line';
+                        else if (lc.includes('beverage')) icon = 'ri-cup-line';
+                        else if (lc.includes('personal')) icon = 'ri-sparkling-line';
+                        else if (lc.includes('staple') || lc.includes('grocery') || lc.includes('food')) icon = 'ri-plant-line';
+                    %>
+                        <a href="/products/category/<%= encodeURIComponent(cat) %>"
+                            class="inline-flex items-center gap-2 whitespace-nowrap px-4 py-2.5 rounded-2xl bg-white border border-slate-200/80 hover:border-emerald-400 hover:bg-emerald-50 text-slate-700 hover:text-emerald-800 text-xs font-semibold shadow-xs transition">
+                            <i class="<%= icon %> text-emerald-600 text-base"></i>
+                            <span class="capitalize"><%= cat %></span>
+                        </a>
+                    <% }) %>
+                </div>
+            </section>
+        <% } %>
+
+        <!-- Quick Picks Carousel -->
+        <% if (typeof rnproducts !== 'undefined' && rnproducts.length > 0) { %>
+            <section class="bg-white rounded-3xl shadow-sm border border-emerald-100/70 p-4 sm:p-6">
+                <div class="flex items-center justify-between mb-4">
+                    <div>
+                        <h2 class="text-base sm:text-lg font-bold text-slate-900">Quick picks</h2>
+                        <p class="text-xs text-slate-500">Popular essentials ready to add</p>
+                    </div>
+                    <a href="/products/search" class="text-xs font-semibold text-emerald-700 hover:text-emerald-800 inline-flex items-center gap-0.5 bg-emerald-50 px-3 py-1.5 rounded-full">
+                        See all <i class="ri-arrow-right-s-line text-sm"></i>
+                    </a>
+                </div>
+                <div class="flex gap-4 overflow-x-auto scrollbar-none pb-1">
+                    <% rnproducts.forEach(function(elem){ %>
+                        <div class="min-w-[10.5rem] max-w-[10.5rem] sm:min-w-[12rem] sm:max-w-[12rem] flex-shrink-0 group bg-slate-50/80 hover:bg-white rounded-2xl p-3 border border-slate-200/70 hover:border-emerald-400 hover:shadow-md transition flex flex-col">
+                            <div class="relative bg-white rounded-xl p-2 border border-slate-100 aspect-square flex items-center justify-center overflow-hidden">
+                                <span class="absolute top-1.5 left-1.5 text-[10px] font-bold bg-emerald-600 text-white px-2 py-0.5 rounded-md">
+                                    ₹20 OFF
+                                </span>
+                                <img src="/products/image/<%= elem._id %>?v=3"
+                                    alt="<%= elem.name %>" loading="lazy" decoding="async"
+                                    class="w-full h-full object-contain group-hover:scale-105 transition duration-300">
+                            </div>
+                            <span class="mt-2.5 inline-flex items-center gap-1 text-[10px] font-semibold text-slate-500">
+                                <i class="ri-time-line text-emerald-600"></i> 10 MINS
+                            </span>
+                            <p class="mt-1 text-xs font-semibold text-slate-900 line-clamp-2 min-h-[2.25rem]">
                                 <%= elem.name %>
                             </p>
-                            <p class="mt-1 text-[11px] text-gray-400 line-through">₹<%= Number(elem.price)+20 %></p>
-                            <p class="text-sm font-semibold text-gray-900">₹<%= elem.price %></p>
-                            <a href="/cart/add/<%= elem._id %>"
-                                class="mt-2 block w-full text-center text-[11px] font-semibold text-white bg-emerald-600 rounded-full py-1.5 hover:bg-emerald-700">
-                                ADD
-                            </a>
+                            <div class="mt-auto pt-2.5 flex items-center justify-between gap-2">
+                                <div>
+                                    <p class="text-[11px] text-slate-400 line-through leading-none">₹<%= Number(elem.price)+20 %></p>
+                                    <p class="text-sm font-extrabold text-slate-900 mt-0.5">₹<%= elem.price %></p>
+                                </div>
+                                <a href="/cart/add/<%= elem._id %>"
+                                    class="px-3.5 py-1.5 text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl hover:bg-emerald-600 hover:text-white hover:border-emerald-600 transition">
+                                    ADD
+                                </a>
+                            </div>
                         </div>
                     <% }) %>
                 </div>
-            </div>
-
-            <!-- Offers Section -->
-            <section class="bg-transparent">
-                <div class="swiper-container my-4 w-full overflow-hidden rounded-2xl shadow-md">
-                    <div class="swiper-wrapper">
-                        <div class="swiper-slide">
-                            <div
-                                class="w-full h-full bg-gradient-to-r from-emerald-600 to-teal-500 text-white flex items-center px-6">
-                                <div class="space-y-1">
-                                    <p class="text-xs uppercase tracking-wide opacity-80">Limited time</p>
-                                    <h3 class="text-lg font-semibold">Flat 20% off on snacks</h3>
-                                    <p class="text-xs opacity-90">Stock up on chips, namkeen, biscuits and more.</p>
-                                </div>
-                                <img class="ml-auto h-24 hidden sm:block object-contain"
-                                    src="https://cdn.grofers.com/cdn-cgi/image/f=auto,fit=scale-down,q=70,metadata=none,w=280/layout-engine/2023-07/pharmacy-WEB.jpg"
-                                    alt="">
-                            </div>
-                        </div>
-                        <div class="swiper-slide">
-                            <div
-                                class="w-full h-full bg-gradient-to-r from-amber-500 to-orange-500 text-white flex items-center px-6">
-                                <div class="space-y-1">
-                                    <p class="text-xs uppercase tracking-wide opacity-80">Dairy essentials</p>
-                                    <h3 class="text-lg font-semibold">Fresh milk & bread under 10 min</h3>
-                                    <p class="text-xs opacity-90">Daily breakfast items delivered to your doorstep.</p>
-                                </div>
-                                <img class="ml-auto h-24 hidden sm:block object-contain"
-                                    src="https://cdn.grofers.com/cdn-cgi/image/f=auto,fit=scale-down,q=70,metadata=none,w=280/layout-engine/2023-07/Pet-Care_WEB.jpg"
-                                    alt="">
-                            </div>
-                        </div>
-                        <div class="swiper-slide">
-                            <div
-                                class="w-full h-full bg-gradient-to-r from-sky-500 to-indigo-500 text-white flex items-center px-6">
-                                <div class="space-y-1">
-                                    <p class="text-xs uppercase tracking-wide opacity-80">Household picks</p>
-                                    <h3 class="text-lg font-semibold">Up to 30% off on cleaners</h3>
-                                    <p class="text-xs opacity-90">Everything you need to keep your home sparkling.</p>
-                                </div>
-                                <img class="ml-auto h-24 hidden sm:block object-contain"
-                                    src="https://cdn.grofers.com/cdn-cgi/image/f=auto,fit=scale-down,q=70,metadata=none,w=280/layout-engine/2023-07/pharmacy-WEB.jpg"
-                                    alt="">
-                            </div>
-                        </div>
-                    </div>
-                    <div class="swiper-pagination"></div>
-                </div>
             </section>
+        <% } %>
 
-            <!-- Grocery & Kitchen Section -->
-            <div class="space-y-6">
-                <% for(let key in products){ %>
-                    <section class="bg-white rounded-2xl shadow-sm border border-gray-100 p-4">
-                        <div class="flex items-center justify-between mb-3">
-                            <a href="/products/category/<%= key %>" class="text-base font-semibold text-gray-900 capitalize hover:text-emerald-700 transition">
+        <!-- Category Product Sections -->
+        <div class="space-y-6">
+            <% for(let key in products){ %>
+                <section class="bg-white rounded-3xl shadow-sm border border-emerald-100/70 p-4 sm:p-6">
+                    <div class="flex items-center justify-between mb-4">
+                        <div class="flex items-center gap-2.5">
+                            <a href="/products/category/<%= encodeURIComponent(key) %>" class="text-base sm:text-lg font-bold text-slate-900 capitalize hover:text-emerald-700 transition">
                                 <%= key %>
                             </a>
-                            <span class="text-[11px] text-gray-400 uppercase tracking-wide">
-                                Top picks for you
+                            <span class="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-100 px-2.5 py-0.5 rounded-full">
+                                <%= products[key].length %> items
                             </span>
                         </div>
-                        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
-                            <% products[key].forEach(elem=>{ %>
-                                <div
-                                    class="group bg-gray-50 rounded-xl p-3 border border-gray-100 hover:border-emerald-500 hover:bg-white transition flex flex-col">
-                                    <img src="/products/image/<%= elem._id %>?v=3"
-                                        alt="<%= elem.name %>" loading="lazy" decoding="async" class="w-full h-28 object-contain bg-white rounded-lg p-1.5 border border-gray-100 mb-2">
-                                    <p class="text-xs font-medium text-gray-900 line-clamp-2 min-h-[2.5rem]">
-                                        <%= elem.name %>
-                                    </p>
-                                    <p class="mt-1 text-[11px] text-gray-400">~ 1 unit</p>
-                                    <div class="mt-2 flex items-center justify-between">
-                                        <div>
-                                            <p class="text-[11px] text-gray-400 line-through">₹<%= Number(elem.price)+15 %></p>
-                                            <p class="text-sm font-semibold text-gray-900">₹<%= elem.price %></p>
-                                        </div>
-                                        <a href="/cart/add/<%= elem._id %>"
-                                            class="px-3 py-1.5 text-[11px] font-semibold text-emerald-700 bg-emerald-50 rounded-full group-hover:bg-emerald-600 group-hover:text-white transition">
-                                            ADD
-                                        </a>
-                                    </div>
-                                </div>
-                            <% }) %>
-                        </div>
-                    </section>
-                <% } %>
-            </div>
-
-            <% if(somethingInCart){ %>
-                <div class="h-24"></div>
-                <!-- Bottom cart summary -->
-                <div
-                    class="fixed bottom-0 inset-x-0 bg-white/95 backdrop-blur shadow-[0_-6px_20px_rgba(15,23,42,0.18)] border-t border-gray-100">
-                    <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between">
-                        <div>
-                            <p class="text-sm font-semibold text-gray-900">
-                                <%= cartCount %> item<%= cartCount > 1 ? 's' : '' %> in cart
-                            </p>
-                            <p class="text-[11px] text-gray-500">
-                                Get FREE delivery on higher order value
-                            </p>
-                        </div>
-                        <a href="/cart"
-                            class="inline-flex items-center justify-center px-10 py-2.5 bg-emerald-600 text-white text-sm font-semibold rounded-full shadow-md hover:bg-emerald-700">
-                            Go to cart
-                            <i class="ri-arrow-right-s-line text-lg ml-1"></i>
+                        <a href="/products/category/<%= encodeURIComponent(key) %>"
+                            class="text-xs font-semibold text-emerald-700 hover:text-emerald-800 inline-flex items-center gap-0.5">
+                            See all <i class="ri-arrow-right-s-line text-sm"></i>
                         </a>
                     </div>
-                </div>
+                    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3.5 sm:gap-4">
+                        <% products[key].forEach(elem => { %>
+                            <div class="group bg-white rounded-2xl p-3 border border-slate-200/75 hover:border-emerald-400 hover:shadow-lg hover:-translate-y-0.5 transition duration-200 flex flex-col">
+                                <div class="relative bg-[#F8FAFC] rounded-xl p-2 aspect-square flex items-center justify-center overflow-hidden border border-slate-100">
+                                    <span class="absolute top-2 left-2 text-[10px] font-bold bg-amber-400/90 text-slate-900 px-1.5 py-0.5 rounded-md">
+                                        SAVE ₹15
+                                    </span>
+                                    <img src="/products/image/<%= elem._id %>?v=3"
+                                        alt="<%= elem.name %>" loading="lazy" decoding="async"
+                                        class="w-full h-full object-contain group-hover:scale-105 transition duration-300">
+                                </div>
+                                <div class="mt-2.5 flex items-center gap-1 text-[10px] font-bold text-slate-500 uppercase tracking-wide">
+                                    <i class="ri-flashlight-fill text-emerald-600"></i> 10–15 mins
+                                </div>
+                                <p class="mt-1 text-xs sm:text-[13px] font-semibold text-slate-900 line-clamp-2 min-h-[2.4rem] leading-snug">
+                                    <%= elem.name %>
+                                </p>
+                                <p class="text-[11px] text-slate-400 mt-0.5">1 pack</p>
+                                <div class="mt-auto pt-3 flex items-center justify-between gap-2 border-t border-slate-100">
+                                    <div>
+                                        <p class="text-[11px] text-slate-400 line-through leading-none">₹<%= Number(elem.price)+15 %></p>
+                                        <p class="text-sm font-extrabold text-slate-900 mt-0.5">₹<%= elem.price %></p>
+                                    </div>
+                                    <a href="/cart/add/<%= elem._id %>"
+                                        class="px-4 py-1.5 text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl group-hover:bg-emerald-600 group-hover:text-white group-hover:border-emerald-600 transition">
+                                        ADD
+                                    </a>
+                                </div>
+                            </div>
+                        <% }) %>
+                    </div>
+                </section>
             <% } %>
         </div>
+    </main>
 
-        <script src="https://unpkg.com/swiper/swiper-bundle.min.js"></script>
-        <script>
-            var swiper = new Swiper('.swiper-container', {
-                loop: true,
-                autoplay: {
-                    delay: 4000,
-                    disableOnInteraction: false,
-                },
-                pagination: {
-                    el: '.swiper-pagination',
-                    clickable: true,
-                },
-            });
-        </script>
-        <script>
-            window.addEventListener('scroll', function () {
-                localStorage.setItem('scrollPosition', window.scrollY);
-            });
-            window.addEventListener('load', function () {
-                const scrollPosition = localStorage.getItem('scrollPosition');
-                if (scrollPosition) {
-                    window.scrollTo(0, scrollPosition);
-                }
-            });
-        </script>
-    </body>
-    <%- include('./partials/footer'); %>
+    <!-- Brand Footer -->
+    <footer class="mt-12 bg-white border-t border-emerald-100/80">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 py-8 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <span class="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-200/70 flex items-center justify-center">
+                    <i class="ri-shopping-basket-2-line text-lg text-emerald-700"></i>
+                </span>
+                <div>
+                    <p class="text-base font-extrabold text-emerald-700 leading-tight">Mint<span class="text-emerald-900">Cart</span></p>
+                    <p class="text-xs text-slate-500">Fresh essentials. Delivered in minutes.</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-5 text-xs font-medium text-slate-500">
+                <a href="/" class="hover:text-emerald-700 transition">Home</a>
+                <a href="/products/search" class="hover:text-emerald-700 transition">Browse</a>
+                <a href="/users/profile" class="hover:text-emerald-700 transition">Orders</a>
+                <a href="/cart" class="hover:text-emerald-700 transition">Cart</a>
+            </div>
+            <p class="text-xs text-slate-400">© 2026 MintCart. All rights reserved.</p>
+        </div>
+    </footer>
+
+    <% if(somethingInCart){ %>
+        <div class="h-24"></div>
+        <!-- Floating Bottom Cart Bar -->
+        <div class="fixed bottom-4 inset-x-0 z-40 px-4 pointer-events-none">
+            <div class="max-w-xl mx-auto pointer-events-auto bg-emerald-700 text-white rounded-2xl shadow-xl shadow-emerald-900/25 px-4 sm:px-5 py-3 flex items-center justify-between gap-4 border border-emerald-500/40">
+                <div class="flex items-center gap-3">
+                    <span class="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center">
+                        <i class="ri-shopping-bag-3-fill text-lg"></i>
+                    </span>
+                    <div>
+                        <p class="text-sm font-bold leading-tight">
+                            <%= cartCount %> item<%= cartCount > 1 ? 's' : '' %> in cart
+                        </p>
+                        <p class="text-[11px] text-emerald-100">Ready for express delivery</p>
+                    </div>
+                </div>
+                <a href="/cart"
+                    class="inline-flex items-center justify-center px-5 py-2 bg-white text-emerald-700 text-xs sm:text-sm font-extrabold rounded-xl shadow-sm hover:bg-emerald-50 transition">
+                    View cart <i class="ri-arrow-right-s-line text-lg ml-0.5"></i>
+                </a>
+            </div>
+        </div>
+    <% } %>
+
+    <script src="https://unpkg.com/swiper/swiper-bundle.min.js"></script>
+    <script>
+        var swiper = new Swiper('.mint-hero-swiper', {
+            loop: true,
+            speed: 600,
+            autoplay: {
+                delay: 4500,
+                disableOnInteraction: false,
+            },
+            pagination: {
+                el: '.swiper-pagination',
+                clickable: true,
+            },
+        });
+    </script>
+    <script>
+        window.addEventListener('scroll', function () {
+            localStorage.setItem('scrollPosition', window.scrollY);
+        });
+        window.addEventListener('load', function () {
+            const scrollPosition = localStorage.getItem('scrollPosition');
+            if (scrollPosition) {
+                window.scrollTo(0, scrollPosition);
+            }
+        });
+    </script>
+</body>
+
+<%- include('./partials/footer'); %>

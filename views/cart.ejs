@@ -4,9 +4,12 @@
         <div class="max-w-screen-md mx-auto p-4 space-y-4 pb-40">
             <!-- Header -->
             <div class="flex justify-between items-center py-4">
-                <a href="/" class="text-lg text-gray-600 hover:text-gray-800"><i class="ri-arrow-left-s-line"></i></a>
-                <h1 class="text-xl font-semibold">Checkout</h1>
-                <a href="mailto:pradyumnas526@gmail.com" class="text-sm text-emerald-700 font-medium hover:underline">Help</a>
+                <a href="/" class="inline-flex items-center gap-2 text-sm font-semibold text-slate-600 hover:text-emerald-700 transition">
+                    <i class="ri-arrow-left-s-line text-xl"></i>
+                    <span>MintCart</span>
+                </a>
+                <h1 class="text-lg font-extrabold text-slate-900">Checkout</h1>
+                <a href="mailto:pradyumnas526@gmail.com" class="text-sm text-emerald-700 font-semibold hover:underline">Help</a>
             </div>
 
             <% if (cart && cart.length > 0) { %>
@@ -338,9 +341,9 @@
                             "key": "<%= razorpayKeyId %>",
                             "amount": response.data.order.amount, // Amount in currency subunits. Default currency is INR.
                             "currency": response.data.order.currency,
-                            "name": "BlinkIt",
-                            "description": "Test Transaction",
-                            "image": "https://example.com/your_logo",
+                            "name": "MintCart",
+                            "description": "MintCart Grocery Order",
+                            "image": window.location.origin + "/images/mintcart-icon.svg",
                             "order_id": response.data.order.id,
                             "handler": function (payResponse) {
                                 axios.post('/payment/api/payment/verify', {

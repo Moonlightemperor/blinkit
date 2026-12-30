@@ -1,135 +1,67 @@
-# 🛒 Blinkit-Inspired Quick Commerce Platform
+# MintCart — Fresh essentials. Delivered in minutes.
 
-AA full-stack quick commerce web application inspired by Blinkit, built using Node.js, Express.js, EJS, and MongoDB.
+A full-stack quick-commerce grocery platform built with **Node.js**, **Express.js**, **EJS**, **Tailwind CSS**, and **MongoDB**.
 
-The platform allows users to browse products, manage carts, place orders securely using Razorpay integration, and provides an admin dashboard for managing products, users, and orders.
-
----
-
-## 🚀 Live Demo
-
-🔗 Live Website: https://blinkit-opal.vercel.app/
+MintCart lets customers browse curated everyday essentials, search by product or category, manage carts and addresses, track live delivery routes, and complete payments securely with **Razorpay** — paired with a complete admin dashboard for managing inventory and orders.
 
 ---
 
-## ✨ Features
+## Live Demo
 
-### 👤 Authentication & Authorization
-- JWT-based authentication
-- Secure login/signup system
-- Protected routes
-- Role-Based Access Control (RBAC)
-- Admin & User access separation
+- Live Website: https://blinkit-opal.vercel.app/
 
-### 🛍️ E-Commerce Functionality
-- Product browsing and searching
-- Dynamic product pages
-- Add to cart / remove from cart
-- Quantity management
-- Order placement workflow
+---
 
-### 💳 Payments
+## Features
+
+### Authentication & Authorization
+- Google OAuth 2.0 customer sign-in (Passport.js + MongoDB session store)
+- JWT-based admin authentication and protected routes
+- Role separation between storefront customers and store admins
+
+### Storefront & Shopping Experience
+- Express quick-commerce storefront with MintCart design system (`Plus Jakarta Sans` + emerald/mint palette)
+- Custom studio product photography across all 13 catalog items
+- Search by name and filter by category
+- Cart management with quantity updates, saved delivery addresses, and instant checkout bar
+- Order history, receipts, and Leaflet live delivery route view
+
+### Payments
 - Razorpay payment gateway integration
-- Secure online payment handling
+- Server-side payment signature verification
 
-### 📦 Admin Dashboard
-- Manage products
-- Manage users
-- Manage orders
-- Inventory handling
-
-### ⚡ Performance & UX
-- Responsive design
-- Optimized API handling
-- Clean and modern UI
-- Mobile-friendly layout
+### Admin Dashboard
+- Live counts for products, categories, and orders
+- Create, search, and delete products & categories
+- Track and update customer order statuses
 
 ---
 
-## 🛠️ Tech Stack
+## Tech Stack
 
-### Frontend
-- Ejs
-- JavaScript (ES6+)
-- Tailwind CSS
-- Redux
-- React Router
-
-### Backend
-- Node.js
-- Express.js
-- MongoDB
-- JWT Authentication
-
-### Tools & Services
-- Razorpay
-- Vercel
-- Git & GitHub
+- **Frontend:** EJS, JavaScript (ES6+), Tailwind CSS, Swiper, RemixIcon, Leaflet
+- **Backend:** Node.js, Express.js, MongoDB (Mongoose), Passport.js, JWT
+- **Payments & Hosting:** Razorpay, Vercel, Git & GitHub
 
 ---
 
-## 📂 Project Structure
+## Project Structure
 
-```bash
-project-root/
-│
-├── client/        # Frontend  Application
-├── server/        # Backend Express API
-├── models/        # MongoDB Models
-├── routes/        # API Routes
-├── middleware/    # Authentication & RBAC Middleware
-├── controllers/   # Business Logic
-└── utils/         # Helper Functions
-
+```text
+├── config/         # MongoDB connection, Multer, Passport Google OAuth
+├── middlewares/    # Auth & admin JWT guards
+├── Models/         # Mongoose schemas (Product, Category, User, Cart, Order, Payment, Admin)
+├── public/images/  # MintCart SVG logo/icon & studio product catalog images
+├── routes/         # Express route modules
+├── views/          # EJS templates & MintCart shared header/footer partials
+├── app.js          # Application entrypoint
+└── seed.js         # Catalog seed & image updater
 ```
-## 🔐 Authentication Flow
-  User signs up or logs in
-  JWT token is generated
-  Protected routes validate token
-  RBAC middleware checks user roles
-  Admin routes restricted to authorized users
-## 💳 Razorpay Payment Flow
-  User places an order
-  Backend creates Razorpay order
-  Payment processed securely
-  Payment verification handled on backend
-  Order status updated after successful payment
+
 ---
 
-## 📸 Screenshots
-Home Page
+## Author
 
-<img width="1637" height="990" alt="image" src="https://github.com/user-attachments/assets/48fe6024-a681-406f-8428-958b8fbdc3d9" />
-
-
-Product Page
-
-<img width="1389" height="994" alt="image" src="https://github.com/user-attachments/assets/1378f162-f720-4752-99b7-49ef14caab82" />
-
-
-Cart
-
-<img width="1917" height="990" alt="image" src="https://github.com/user-attachments/assets/94199d2e-0294-4482-9dbd-c85a19a2e0b2" />
-
-
-Admin Dashboard
-
-<img width="1750" height="993" alt="image" src="https://github.com/user-attachments/assets/61aeb802-8edd-43f3-93ce-e432d38af321" />
-
-## 📈 Future Improvements
-- Real-time order tracking
-- Wishlist functionality
-- Product reviews & ratings
-- Email notifications
-- Advanced analytics dashboard
-
-
-## 👨‍💻 Author
 Pradyumna Kumar
 - Portfolio: https://portfolio-ai-seven-ashen.vercel.app/
 - Live Project: https://blinkit-opal.vercel.app/
-
-
-⭐ If you like this project
-
-Give it a star on GitHub ⭐

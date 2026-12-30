@@ -1,7 +1,7 @@
 {
-  "name": "blinkit",
+  "name": "mintcart",
   "version": "1.0.0",
-  "description": "",
+  "description": "MintCart — Fresh essentials. Delivered in minutes.",
   "main": "app.js",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1"
