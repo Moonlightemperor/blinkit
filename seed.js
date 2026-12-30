@@ -1,8 +1,11 @@
+const fs = require("fs");
+const path = require("path");
 const mongoose = require("mongoose");
-const axios = require("axios");
 const { Product } = require("./Models/ProductModel");
 const { Category } = require("./Models/category");
 require("dotenv").config();
+
+const IMAGES_DIR = path.join(__dirname, "public", "images", "products");
 
 const productsToSeed = [
   {
@@ -11,7 +14,7 @@ const productsToSeed = [
     category: "Dairy",
     stock: 50,
     description: "Farm fresh toned milk.",
-    imageUrl: "https://picsum.photos/seed/milk/400/400"
+    imageFile: "fresh-milk.jpg"
   },
   {
     name: "Classic Paneer (200 g)",
@@ -19,7 +22,7 @@ const productsToSeed = [
     category: "Dairy",
     stock: 30,
     description: "Rich, soft and fresh paneer.",
-    imageUrl: "https://picsum.photos/seed/paneer/400/400"
+    imageFile: "classic-paneer.jpg"
   },
   {
     name: "Potato Chips - Spicy (52 g)",
@@ -27,7 +30,7 @@ const productsToSeed = [
     category: "Snacks",
     stock: 100,
     description: "Deliciously spiced potato chips.",
-    imageUrl: "https://picsum.photos/seed/chips/400/400"
+    imageFile: "spicy-potato-chips.jpg"
   },
   {
     name: "Aloo Bhujia (200 g)",
@@ -35,7 +38,7 @@ const productsToSeed = [
     category: "Snacks",
     stock: 45,
     description: "Crunchy potato and gram flour savory snack.",
-    imageUrl: "https://picsum.photos/seed/bhujia/400/400"
+    imageFile: "aloo-bhujia.jpg"
   },
   {
     name: "Cola Soft Drink (750 ml)",
@@ -43,7 +46,7 @@ const productsToSeed = [
     category: "Beverages",
     stock: 80,
     description: "Refreshing cola drink.",
-    imageUrl: "https://picsum.photos/seed/cola/400/400"
+    imageFile: "cola-soft-drink.jpg"
   },
   {
     name: "Energy Drink (250 ml)",
@@ -51,7 +54,7 @@ const productsToSeed = [
     category: "Beverages",
     stock: 25,
     description: "Vitalizes body and mind.",
-    imageUrl: "https://picsum.photos/seed/energy/400/400"
+    imageFile: "energy-drink.jpg"
   },
   {
     name: "Cream Beauty Bathing Bar",
@@ -59,7 +62,7 @@ const productsToSeed = [
     category: "Personal Care",
     stock: 60,
     description: "Contains 1/4 moisturizing cream.",
-    imageUrl: "https://picsum.photos/seed/soap/400/400"
+    imageFile: "cream-beauty-bathing-bar.jpg"
   },
   {
     name: "Strong Teeth Toothpaste",
@@ -67,7 +70,7 @@ const productsToSeed = [
     category: "Personal Care",
     stock: 75,
     description: "Strong teeth, fresh breath.",
-    imageUrl: "https://picsum.photos/seed/toothpaste/400/400"
+    imageFile: "strong-teeth-toothpaste.jpg"
   },
   {
     name: "Premium Wheat Atta (5 kg)",
@@ -75,7 +78,7 @@ const productsToSeed = [
     category: "Grocery & Staples",
     stock: 20,
     description: "Premium quality wheat flour.",
-    imageUrl: "https://picsum.photos/seed/atta/400/400"
+    imageFile: "premium-wheat-atta.jpg"
   },
   {
     name: "Iodised Salt (1 kg)",
@@ -83,7 +86,7 @@ const productsToSeed = [
     category: "Grocery & Staples",
     stock: 150,
     description: "Vacuum evaporated salt.",
-    imageUrl: "https://picsum.photos/seed/salt/400/400"
+    imageFile: "iodised-salt.jpg"
   }
 ];
 
@@ -102,20 +105,26 @@ async function seed() {
         console.log(`Created category ${item.category}`);
       }
 
-      // Download image
-      const response = await axios.get(item.imageUrl, { responseType: 'arraybuffer' });
-      const buffer = Buffer.from(response.data, 'binary');
+      // Load local product image
+      const imagePath = path.join(IMAGES_DIR, item.imageFile);
+      const buffer = fs.readFileSync(imagePath);
 
-      // Create product
-      await Product.create({
-        name: item.name,
-        price: item.price,
-        category: item.category,
-        stock: item.stock,
-        description: item.description,
-        image: buffer
-      });
-      console.log(`Successfully added ${item.name}!`);
+      // Update existing product image or create product
+      const existing = await Product.findOne({ name: item.name });
+      if (existing) {
+        await Product.updateMany({ name: item.name }, { $set: { image: buffer } });
+        console.log(`Updated image for ${item.name}!`);
+      } else {
+        await Product.create({
+          name: item.name,
+          price: item.price,
+          category: item.category,
+          stock: item.stock,
+          description: item.description,
+          image: buffer
+        });
+        console.log(`Successfully added ${item.name}!`);
+      }
     }
 
     console.log("Seeding complete!");
