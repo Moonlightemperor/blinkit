@@ -46,6 +46,9 @@ const ProductSchema = new mongoose.Schema(
   { timestamps: true },
 );
 
+ProductSchema.index({ category: 1, _id: -1 });
+ProductSchema.index({ name: 1 });
+
 const Product = mongoose.model("Product", ProductSchema);
 
 // JOI VALIDATION

@@ -48,6 +48,11 @@ const paymentSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+paymentSchema.index({ transactionID: 1 }, { unique: true });
+paymentSchema.index({ paymentId: 1 }, { unique: true });
+paymentSchema.index({ orderId: 1 }, { unique: true });
+paymentSchema.index({ user: 1, createdAt: -1 });
+
 const Payment = mongoose.model("Payment", paymentSchema);
 
 

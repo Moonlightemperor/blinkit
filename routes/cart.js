@@ -1,48 +1,142 @@
 const express = require("express");
 const router = express.Router();
-const { Cart, validateCart } = require("../Models/cart");
-const { validateAdmin, userIsLoggedIn } = require("../middlewares/admin");
+const mongoose = require("mongoose");
+const { Cart } = require("../Models/cart");
+const { userIsLoggedIn } = require("../middlewares/admin");
 const { Product } = require("../Models/ProductModel");
+const { Order } = require("../Models/order");
+const { computeServerTotals } = require("../utils/pricing");
 
-router.get("/", userIsLoggedIn, async function (req, res) {
+async function syncCartFromDatabase(cart) {
+  if (!cart || !Array.isArray(cart.products) || cart.products.length === 0) {
+    return { items: [], subtotal: 0 };
+  }
+
+  const productIds = cart.products
+    .map((item) =>
+      item.product && item.product._id ? item.product._id : item.product,
+    )
+    .filter(Boolean);
+
+  const dbProducts = await Product.find({ _id: { $in: productIds } })
+    .select("name price stock")
+    .lean();
+  const productsById = new Map(dbProducts.map((p) => [p._id.toString(), p]));
+
+  const updatedProducts = [];
+  for (const item of cart.products) {
+    const pid =
+      item.product && item.product._id
+        ? item.product._id.toString()
+        : item.product.toString();
+    const dbProduct = productsById.get(pid);
+    if (!dbProduct) continue;
+
+    const stock = Math.max(0, Number(dbProduct.stock) || 0);
+    if (stock < 1) continue;
+
+    const quantity = Math.min(Math.max(1, Number(item.quantity) || 1), stock);
+    updatedProducts.push({
+      product: dbProduct._id,
+      quantity,
+      price: Number(dbProduct.price),
+    });
+  }
+
+  const subtotal =
+    Math.round(
+      updatedProducts.reduce(
+        (sum, p) => sum + Number(p.price) * Number(p.quantity),
+        0,
+      ) * 100,
+    ) / 100;
+
+  cart.products = updatedProducts;
+  cart.totalPrice = subtotal;
+  await cart.save();
+
+  return { items: updatedProducts, subtotal };
+}
+
+router.get("/", userIsLoggedIn, async function (req, res, next) {
   try {
     const [cart, rnproducts] = await Promise.all([
-      Cart.findOne({ user: req.session.passport.user }).populate(
-        "products.product",
-        "name price stock",
-      ),
-      Product.aggregate([{ $project: { name: 1, price: 1 } }, { $sample: { size: 3 } }]),
+      Cart.findOne({ user: req.session.passport.user }),
+      Product.aggregate([
+        { $project: { name: 1, price: 1 } },
+        { $sample: { size: 3 } },
+      ]),
     ]);
 
-    res.render("cart", {
-      cart: cart ? cart.products : [],
-      finalprice: cart ? cart.totalPrice : 0,
+    let finalprice = 0;
+    let renderedProducts = [];
+
+    if (cart) {
+      await syncCartFromDatabase(cart);
+      await cart.populate("products.product", "name price stock");
+      renderedProducts = cart.products;
+      const productsById = new Map(
+        cart.products
+          .filter((item) => item.product)
+          .map((item) => [item.product._id.toString(), item.product]),
+      );
+      const totals = computeServerTotals(cart.products, productsById, {
+        strictStock: false,
+      });
+      finalprice = totals.ok ? totals.subtotal : 0;
+    }
+
+    return res.render("cart", {
+      cart: renderedProducts,
+      finalprice,
       rnproducts,
       user: req.user,
-      razorpayKeyId: process.env.RAZORPAY_TEST_KEY || "rzp_test_SYXc3uzf8qIkWz",
+      razorpayKeyId: process.env.RAZORPAY_TEST_KEY || "",
     });
   } catch (err) {
-    res.send(err.message);
+    return next(err);
   }
 });
 
-router.get("/add/:id", userIsLoggedIn, async function (req, res) {
+router.get("/add/:id", userIsLoggedIn, async function (req, res, next) {
   try {
-    let cart = await Cart.findOne({ user: req.session.passport.user });
-    let product = await Product.findOne({ _id: req.params.id });
-    
-    if (!product) return res.send("Product not found");
-    const stock = Number(product.stock) || 0;
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).render("order-error", {
+        title: "Invalid product",
+        message: "The specified product ID is invalid.",
+        user: req.user,
+      });
+    }
 
+    const [cartExisting, product] = await Promise.all([
+      Cart.findOne({ user: req.session.passport.user }),
+      Product.findById(req.params.id).select("name price stock"),
+    ]);
+
+    if (!product) {
+      return res.status(404).render("order-error", {
+        title: "Product not found",
+        message: "This product is no longer available.",
+        user: req.user,
+      });
+    }
+
+    const stock = Math.max(0, Number(product.stock) || 0);
+    if (stock < 1) {
+      return res.status(409).render("order-error", {
+        title: "Out of stock",
+        message: `"${product.name}" is currently out of stock.`,
+        user: req.user,
+      });
+    }
+
+    let cart = cartExisting;
     if (!cart) {
-      if (stock < 1) {
-        return res.send("Out of stock");
-      }
       cart = await Cart.create({
         user: req.session.passport.user,
         products: [
           {
-            product: req.params.id,
+            product: product._id,
             quantity: 1,
             price: Number(product.price),
           },
@@ -50,56 +144,53 @@ router.get("/add/:id", userIsLoggedIn, async function (req, res) {
         totalPrice: Number(product.price),
       });
     } else {
-      let existingProductIndex = cart.products.findIndex(
-        (p) => p.product.toString() === req.params.id
+      const existingProductIndex = cart.products.findIndex(
+        (p) => p.product.toString() === product._id.toString(),
       );
 
       if (existingProductIndex > -1) {
         if (cart.products[existingProductIndex].quantity >= stock) {
-          return res.send("Not enough stock available");
+          return res.status(409).render("order-error", {
+            title: "Stock limit reached",
+            message: `Only ${stock} unit(s) of "${product.name}" are available.`,
+            user: req.user,
+          });
         }
         cart.products[existingProductIndex].quantity += 1;
+        cart.products[existingProductIndex].price = Number(product.price);
       } else {
-        if (stock < 1) {
-          return res.send("Out of stock");
-        }
         cart.products.push({
-          product: req.params.id,
+          product: product._id,
           quantity: 1,
           price: Number(product.price),
         });
       }
-      cart.totalPrice = Number(cart.totalPrice) + Number(product.price);
 
-      await cart.save();
+      await syncCartFromDatabase(cart);
     }
-    res.redirect(req.get("Referrer") || "/");
+
+    return res.redirect(req.get("Referrer") || "/");
   } catch (err) {
-    res.send(err.message);
+    return next(err);
   }
 });
 
-router.get("/remove/:id", userIsLoggedIn, async function (req, res) {
+router.get("/remove/:id", userIsLoggedIn, async function (req, res, next) {
   try {
-    const mongoose = require("mongoose");
-
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
       return res.redirect("/");
     }
 
-    let cart = await Cart.findOne({ user: req.session.passport.user });
-    let product = await Product.findById(req.params.id);
-
+    const cart = await Cart.findOne({ user: req.session.passport.user });
     if (!cart) {
-      return res.send("Cart is empty");
+      return res.redirect(req.get("Referrer") || "/cart");
     }
 
-    let index = cart.products.findIndex(
-      item => item.product.toString() === req.params.id
+    const index = cart.products.findIndex(
+      (item) => item.product.toString() === req.params.id,
     );
-
     if (index === -1) {
-      return res.send("Item not in cart");
+      return res.redirect(req.get("Referrer") || "/cart");
     }
 
     if (cart.products[index].quantity > 1) {
@@ -108,65 +199,64 @@ router.get("/remove/:id", userIsLoggedIn, async function (req, res) {
       cart.products.splice(index, 1);
     }
 
-    cart.totalPrice -= product.price;
-
-    await cart.save();
-
-    res.redirect(req.get("Referrer") || "/");
-
+    await syncCartFromDatabase(cart);
+    return res.redirect(req.get("Referrer") || "/");
   } catch (err) {
-    res.send(err.message);
+    return next(err);
   }
 });
 
-router.post("/reorder/:orderId", userIsLoggedIn, async function(req, res) {
+router.post("/reorder/:orderId", userIsLoggedIn, async function (req, res, next) {
   try {
-    const { Order } = require('../Models/order');
-    const order = await Order.findOne({ orderID: req.params.orderId, user: req.user._id }).populate('products.product');
-    
-    if (!order) return res.status(404).send("Order not found");
+    const order = await Order.findOne({
+      orderID: req.params.orderId,
+      user: req.user._id,
+    }).populate("products.product", "name price stock");
+
+    if (!order) {
+      return res.status(404).render("order-error", {
+        title: "Order not found",
+        message: "This order could not be found.",
+        user: req.user,
+      });
+    }
 
     let cart = await Cart.findOne({ user: req.user._id });
-    
     if (!cart) {
       cart = new Cart({
         user: req.user._id,
         products: [],
-        totalPrice: 0
+        totalPrice: 0,
       });
     }
 
-    for (let item of order.products) {
+    for (const item of order.products) {
       if (!item.product) continue;
-      
-      const stock = Number(item.product.stock) || 0;
-      if (stock < 1) continue; 
-      
-      let existingIndex = cart.products.findIndex(p => p.product.toString() === item.product._id.toString());
-      
+
+      const stock = Math.max(0, Number(item.product.stock) || 0);
+      if (stock < 1) continue;
+
+      const existingIndex = cart.products.findIndex(
+        (p) => p.product.toString() === item.product._id.toString(),
+      );
+
       if (existingIndex > -1) {
-        const newQuantity = cart.products[existingIndex].quantity + item.quantity;
+        const newQuantity = cart.products[existingIndex].quantity + Number(item.quantity);
         cart.products[existingIndex].quantity = Math.min(newQuantity, stock);
+        cart.products[existingIndex].price = Number(item.product.price);
       } else {
         cart.products.push({
           product: item.product._id,
-          quantity: Math.min(item.quantity, stock),
-          price: Number(item.product.price)
+          quantity: Math.min(Math.max(1, Number(item.quantity)), stock),
+          price: Number(item.product.price),
         });
       }
     }
 
-    cart.totalPrice = 0;
-    cart.products.forEach(p => {
-      cart.totalPrice += Number(p.price) * Number(p.quantity);
-    });
-
-    await cart.save();
-    res.redirect("/cart");
-
+    await syncCartFromDatabase(cart);
+    return res.redirect("/cart");
   } catch (error) {
-    console.error("Reorder error:", error);
-    res.status(500).send("Error processing reorder");
+    return next(error);
   }
 });
 

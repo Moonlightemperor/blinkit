@@ -1,57 +1,117 @@
-const express = require('express');
+const express = require("express");
 const router = express.Router();
-const crypto = require("crypto");
+const Joi = require("joi");
 
-require('dotenv').config();
+require("dotenv").config();
 
-const { Payment } = require('../Models/payment');
-const { Order } = require('../Models/order');
-const { Cart } = require('../Models/cart');
+const { Payment } = require("../Models/payment");
+const { Order } = require("../Models/order");
+const { Cart } = require("../Models/cart");
+const { Product } = require("../Models/ProductModel");
+const { userIsLoggedIn } = require("../middlewares/admin");
+const { paymentLimiter } = require("../middlewares/rateLimiter");
+const {
+  computeServerTotals,
+  verifyRazorpaySignature,
+} = require("../utils/pricing");
 
-const Razorpay = require('razorpay');
+const Razorpay = require("razorpay");
 
-const razorpay = new Razorpay({
-  key_id: process.env.RAZORPAY_TEST_KEY,
-  key_secret: process.env.RAZORPAY_TEST_SECRET,
-});
+let razorpayClient = null;
+function getRazorpayClient() {
+  if (
+    !process.env.RAZORPAY_TEST_KEY ||
+    !process.env.RAZORPAY_TEST_SECRET
+  ) {
+    const err = new Error("Razorpay credentials are not configured on the server.");
+    err.status = 500;
+    throw err;
+  }
+  if (!razorpayClient) {
+    razorpayClient = new Razorpay({
+      key_id: process.env.RAZORPAY_TEST_KEY,
+      key_secret: process.env.RAZORPAY_TEST_SECRET,
+    });
+  }
+  return razorpayClient;
+}
 
-router.post("/create/order", async (req, res) => {
+const verifyPaymentSchema = Joi.object({
+  razorpay_order_id: Joi.string().trim().min(4).max(100).required(),
+  razorpay_payment_id: Joi.string().trim().min(4).max(100).required(),
+  razorpay_signature: Joi.string().trim().min(16).max(256).required(),
+  address: Joi.string().trim().min(3).max(200).optional(),
+}).unknown(true); // ignore legacy client-sent amount/cart; server always recomputes!
+
+async function loadAuthoritativeCartTotals(userId) {
+  const cart = await Cart.findOne({ user: userId }).lean();
+  if (!cart || !Array.isArray(cart.products) || cart.products.length === 0) {
+    return { ok: false, status: 400, error: "Cart is empty" };
+  }
+
+  const productIds = cart.products.map((item) => item.product).filter(Boolean);
+  const dbProducts = await Product.find({ _id: { $in: productIds } })
+    .select("name price stock")
+    .lean();
+  const productsById = new Map(dbProducts.map((p) => [p._id.toString(), p]));
+
+  return computeServerTotals(cart.products, productsById, { strictStock: true });
+}
+
+router.post("/create/order", userIsLoggedIn, paymentLimiter, async (req, res) => {
   try {
-    const amount = req.body?.amount;
-
-    // 🔒 basic validation
-    if (!amount || amount <= 0) {
-      return res.status(400).json({
+    // Always calculate the order amount server-side from MongoDB Cart + Product prices.
+    const totals = await loadAuthoritativeCartTotals(req.user._id);
+    if (!totals.ok) {
+      return res.status(totals.status || 400).json({
         success: false,
-        message: "Invalid amount"
+        message: totals.error,
       });
     }
 
-    const options = {
-      amount: amount * 100, // paise
+    const amountInPaise = Math.round(totals.total * 100);
+    if (amountInPaise <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid calculated order total",
+      });
+    }
+
+    const razorpay = getRazorpayClient();
+    const order = await razorpay.orders.create({
+      amount: amountInPaise,
       currency: "INR",
-      receipt: "receipt_" + Date.now(),
-    };
-
-    const order = await razorpay.orders.create(options);
-
-    res.json({
-      success: true,
-      order,
+      receipt: `rcpt_${Date.now()}_${req.user._id.toString().slice(-6)}`,
     });
 
+    return res.json({
+      success: true,
+      order,
+      breakdown: {
+        subtotal: totals.subtotal,
+        fee: totals.fee,
+        total: totals.total,
+      },
+    });
   } catch (err) {
-    console.error("CREATE ORDER ERROR:", err);
-    res.status(500).json({ error: err.message });
+    console.error("CREATE ORDER ERROR:", err.message);
+    return res.status(err.status || 500).json({
+      success: false,
+      message: "Could not initialize payment order. Please try again.",
+    });
   }
 });
 
-router.post("/api/payment/verify", async (req, res) => {
+router.post("/api/payment/verify", userIsLoggedIn, paymentLimiter, async (req, res) => {
+  const decremented = [];
   try {
-    if (typeof req.isAuthenticated !== "function" || !req.isAuthenticated()) {
-      return res.status(401).json({
+    const { error, value } = verifyPaymentSchema.validate(req.body, {
+      abortEarly: true,
+    });
+    if (error) {
+      return res.status(400).json({
         success: false,
-        message: "Please log in to complete payment",
+        message: error.details[0].message,
       });
     }
 
@@ -59,92 +119,138 @@ router.post("/api/payment/verify", async (req, res) => {
       razorpay_order_id,
       razorpay_payment_id,
       razorpay_signature,
-      amount,
       address,
-      cart // Add cart data from frontend
-    } = req.body;
+    } = value;
 
-    // 🔒 check missing fields
-    if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
-      return res.status(400).json({
+    const secret = process.env.RAZORPAY_TEST_SECRET;
+    if (!secret) {
+      return res.status(500).json({
         success: false,
-        message: "Missing payment details"
+        message: "Payment gateway is not configured.",
       });
     }
 
-    const amountNum = Number(amount);
-    if (!Number.isFinite(amountNum) || amountNum <= 0) {
+    const isValidSig = verifyRazorpaySignature({
+      orderId: razorpay_order_id,
+      paymentId: razorpay_payment_id,
+      signature: razorpay_signature,
+      secret,
+    });
+
+    if (!isValidSig) {
       return res.status(400).json({
         success: false,
-        message: "Invalid amount",
+        message: "Invalid payment signature",
       });
     }
 
-    const body = razorpay_order_id + "|" + razorpay_payment_id;
+    // Duplicate payment protection (pre-check + unique index guard)
+    const existingPayment = await Payment.findOne({
+      $or: [
+        { paymentId: razorpay_payment_id },
+        { orderId: razorpay_order_id },
+        { transactionID: razorpay_payment_id },
+      ],
+    }).lean();
 
-    const expectedSignature = crypto
-      .createHmac("sha256", process.env.RAZORPAY_TEST_SECRET)
-      .update(body)
-      .digest("hex");
-
-    if (expectedSignature !== razorpay_signature) {
-      return res.status(400).json({
+    if (existingPayment) {
+      return res.status(409).json({
         success: false,
-        message: "Invalid signature"
+        message: "This payment has already been processed.",
+        razorpay_order_id: existingPayment.orderId,
+        razorpay_payment_id: existingPayment.paymentId,
       });
     }
 
-    // Create Payment record first
+    // Recompute authoritative cart totals & verify stock server-side
+    const totals = await loadAuthoritativeCartTotals(req.user._id);
+    if (!totals.ok) {
+      return res.status(totals.status || 400).json({
+        success: false,
+        message: totals.error,
+      });
+    }
+
+    // Atomically decrement stock for each item; roll back on any insufficient stock race
+    for (const item of totals.items) {
+      const updated = await Product.findOneAndUpdate(
+        { _id: item.product, stock: { $gte: item.quantity } },
+        { $inc: { stock: -item.quantity } },
+        { new: true },
+      );
+      if (!updated) {
+        for (const prev of decremented) {
+          await Product.findByIdAndUpdate(prev.product, {
+            $inc: { stock: prev.quantity },
+          });
+        }
+        return res.status(409).json({
+          success: false,
+          message: `Insufficient stock for "${item.name || "one of your items"}".`,
+        });
+      }
+      decremented.push({ product: item.product, quantity: item.quantity });
+    }
+
+    // Create Payment record (unique indexes prevent race-condition duplicates)
     const newPayment = await Payment.create({
       transactionID: razorpay_payment_id,
       user: req.user._id,
       orderId: razorpay_order_id,
       paymentId: razorpay_payment_id,
       signature: razorpay_signature,
-      amount: amountNum,
+      amount: totals.total,
       currency: "INR",
       status: "success",
     });
 
-    // Create Order record linked to payment
-    const orderProducts = cart ? cart.map(item => ({
-      product: item.product._id || item.product,
-      quantity: item.quantity
-    })) : [];
-
-    const newOrder = await Order.create({
+    // Create Order record using server-authoritative items and total
+    await Order.create({
       orderID: razorpay_order_id,
       user: req.user._id,
-      products: orderProducts,
-      totalPrice: amountNum,
-      address: address || "No Address Provided", // ✅ Saves selected address
-      status: "confirmed", // ✅ Now confirmed since payment is successful
-      payment: newPayment._id, // ✅ LINKED TO PAYMENT!
+      products: totals.items.map((item) => ({
+        product: item.product,
+        quantity: item.quantity,
+      })),
+      totalPrice: totals.total,
+      address: address || "No Address Provided",
+      status: "confirmed",
+      payment: newPayment._id,
     });
 
-    // Clear the cart securely after successful payment
     await Cart.findOneAndDelete({ user: req.user._id });
 
-    res.json({
+    return res.json({
       success: true,
       message: "Payment verified successfully",
       razorpay_order_id,
       razorpay_payment_id,
+      total: totals.total,
     });
-
   } catch (err) {
-    // Log detailed error for debugging
+    // Roll back any stock decrements if persistence failed
+    for (const prev of decremented) {
+      await Product.findByIdAndUpdate(prev.product, {
+        $inc: { stock: prev.quantity },
+      }).catch(() => {});
+    }
+
+    if (err.code === 11000) {
+      return res.status(409).json({
+        success: false,
+        message: "Duplicate payment detected. This order is already recorded.",
+      });
+    }
+
     console.error("Payment verification error:", {
       error: err.message,
-      stack: err.stack,
-      orderId: req.body.razorpay_order_id,
-      userId: req.user?._id
+      orderId: req.body?.razorpay_order_id,
+      userId: req.user?._id,
     });
-    
-    // Return generic error to client (don't expose internal details)
-    res.status(500).json({ 
+
+    return res.status(500).json({
       success: false,
-      message: "Payment verification failed. Please try again or contact support." 
+      message: "Payment verification failed. Please try again or contact support.",
     });
   }
 });

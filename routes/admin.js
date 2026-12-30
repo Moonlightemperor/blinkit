@@ -1,70 +1,126 @@
 const express = require("express");
 const router = express.Router();
-const { Admin } = require("../Models/admin");
+const mongoose = require("mongoose");
+const Joi = require("joi");
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
-const {validateAdmin} = require("../middlewares/admin");
+const { Admin } = require("../Models/admin");
+const { validateAdmin } = require("../middlewares/admin");
+const { adminLoginLimiter } = require("../middlewares/rateLimiter");
 const { Product } = require("../Models/ProductModel");
 const { Category } = require("../Models/category");
-
 const { Order } = require("../Models/order");
+const { escapeRegex, isValidOrderStatus } = require("../utils/pricing");
 
 require("dotenv").config();
+
+const adminLoginSchema = Joi.object({
+  email: Joi.string().trim().email({ tlds: { allow: false } }).max(100).required(),
+  password: Joi.string().min(1).max(128).required(),
+});
 
 if (
   typeof process.env.NODE_ENV !== "undefined" &&
   process.env.NODE_ENV === "DEVELOPMENT"
 ) {
-  router.get("/create", async function (req, res) {
+  router.get("/create", adminLoginLimiter, async function (req, res, next) {
     try {
-      let salt = await bcrypt.genSalt(10);
-      let hash = await bcrypt.hash("admin", salt);
+      const existing = await Admin.findOne({ email: "admin@blink.com" });
+      if (existing) {
+        return res.status(409).send("Admin account already exists");
+      }
 
-      let user = new Admin({
+      const initialPassword = process.env.ADMIN_SEED_PASSWORD;
+      if (!initialPassword || initialPassword.length < 8) {
+        return res
+          .status(400)
+          .send("Set ADMIN_SEED_PASSWORD (min 8 chars) in .env to bootstrap admin");
+      }
+
+      const salt = await bcrypt.genSalt(12);
+      const hash = await bcrypt.hash(initialPassword, salt);
+
+      await Admin.create({
         name: "Pradyumna",
         email: "admin@blink.com",
         password: hash,
         role: "admin",
       });
 
-      await user.save();
-
-      let token = jwt.sign({ email: "admin@blink.com",admin:true }, process.env.JWT_KEY);
-      res.cookie("token", token);
-      res.send("admin created succesfully");
+      const token = jwt.sign(
+        { email: "admin@blink.com", role: "admin", admin: true },
+        process.env.JWT_KEY,
+        { expiresIn: "1d" },
+      );
+      res.cookie("token", token, {
+        httpOnly: true,
+        sameSite: "lax",
+        secure: process.env.NODE_ENV === "production",
+        maxAge: 24 * 60 * 60 * 1000,
+      });
+      return res.send("admin created successfully");
     } catch (err) {
-      res.send(err.message);
+      return next(err);
     }
   });
 }
 
 router.get("/login", function (req, res) {
-    res.render("admin_login");
-  });
+  res.render("admin_login");
+});
 
-  router.post("/login", async function (req, res) {
-    let { email, password } = req.body;
-    let admin = await Admin.findOne({ email });
+router.post("/login", adminLoginLimiter, async function (req, res, next) {
+  try {
+    const { error, value } = adminLoginSchema.validate(req.body, {
+      abortEarly: true,
+    });
+    if (error) {
+      return res.status(400).send(error.details[0].message);
+    }
+
+    const email = value.email.toLowerCase();
+    const admin = await Admin.findOne({ email });
     if (!admin) {
-      return res.send("this admin is not available");
+      return res.status(401).send("Invalid email or password");
     }
 
-    let valid = bcrypt.compare(password, admin.password);
-    if (valid) {
-      let token = jwt.sign({ email: "admin@bllink.com" , admin:true }, process.env.JWT_KEY);
-      res.cookie("token", token);
-      res.redirect("/admin/dashboard");
+    const valid = await bcrypt.compare(value.password, admin.password);
+    if (!valid) {
+      return res.status(401).send("Invalid email or password");
     }
-  });
 
-  router.get("/dashboard", validateAdmin, async function (req, res) {
-    let prodcount = await Product.find().countDocuments();
-    let categcount = await Category.find().countDocuments();
-    let ordercount = await Order.find().countDocuments();
-    res.render("admin_dashboard",{prodcount, categcount, ordercount});
-  });
+    const token = jwt.sign(
+      { email: admin.email, role: admin.role || "admin", admin: true },
+      process.env.JWT_KEY,
+      { expiresIn: "1d" },
+    );
+    res.cookie("token", token, {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      maxAge: 24 * 60 * 60 * 1000,
+    });
+    return res.redirect("/admin/dashboard");
+  } catch (err) {
+    return next(err);
+  }
+});
 
-  router.get("/products", validateAdmin, async function (req, res) {
+router.get("/dashboard", validateAdmin, async function (req, res, next) {
+  try {
+    const [prodcount, categcount, ordercount] = await Promise.all([
+      Product.countDocuments(),
+      Category.countDocuments(),
+      Order.countDocuments(),
+    ]);
+    return res.render("admin_dashboard", { prodcount, categcount, ordercount });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.get("/products", validateAdmin, async function (req, res, next) {
+  try {
     const products = await Product.aggregate([
       { $sort: { _id: -1 } },
       {
@@ -83,30 +139,31 @@ router.get("/login", function (req, res) {
     ]);
 
     const finalResult = {};
-
     products.forEach((item) => {
       finalResult[item.category] = item.products;
     });
 
-    res.render("admin_products", { products:finalResult });
-  });
+    return res.render("admin_products", { products: finalResult });
+  } catch (err) {
+    return next(err);
+  }
+});
 
-  router.get("/products/search", validateAdmin, async function (req, res) {
-    const query = req.query.product_id || "";
+router.get("/products/search", validateAdmin, async function (req, res, next) {
+  try {
+    const query = String(req.query.product_id || "").trim().slice(0, 100);
     let matchedProducts = [];
 
-    if (query.trim() !== "") {
-      const { mongoose } = require("mongoose");
-      // Try by name (case-insensitive), also try exact _id if valid ObjectId
-      const conditions = [{ name: { $regex: query, $options: "i" } }];
-      if (query.match(/^[a-f\d]{24}$/i)) {
-        const mongoose = require("mongoose");
+    if (query !== "") {
+      const conditions = [{ name: { $regex: escapeRegex(query), $options: "i" } }];
+      if (mongoose.Types.ObjectId.isValid(query)) {
         conditions.push({ _id: new mongoose.Types.ObjectId(query) });
       }
-      matchedProducts = await Product.find({ $or: conditions }).lean();
+      matchedProducts = await Product.find({ $or: conditions })
+        .select("-image")
+        .lean();
     }
 
-    // Group by category for consistent template rendering
     const finalResult = {};
     matchedProducts.forEach((p) => {
       const cat = p.category || "Uncategorised";
@@ -114,32 +171,70 @@ router.get("/login", function (req, res) {
       finalResult[cat].push(p);
     });
 
-    res.render("admin_products", { products: finalResult, searchQuery: query });
-  });
+    return res.render("admin_products", {
+      products: finalResult,
+      searchQuery: query,
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
 
-  router.get("/logout", function (req, res) {
-    res.cookie("token", "");
-    res.redirect("/admin/login");
+router.get("/logout", function (req, res) {
+  res.clearCookie("token", {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
   });
+  res.redirect("/admin/login");
+});
 
-  router.get("/orders", validateAdmin, async function (req, res) {
+router.get("/orders", validateAdmin, async function (req, res, next) {
+  try {
     const orders = await Order.find()
-      .populate("user")
-      .populate("products.product")
+      .populate("user", "name email")
+      .populate("products.product", "name price category")
       .sort({ createdAt: -1 });
 
-    res.render("admin_orders", { orders });
-  });
+    return res.render("admin_orders", { orders });
+  } catch (err) {
+    return next(err);
+  }
+});
 
-  router.post("/orders/status/:id", validateAdmin, async function (req, res) {
-    try {
-      await Order.findByIdAndUpdate(req.params.id, {
-        status: req.body.status
+router.post("/orders/status/:id", validateAdmin, async function (req, res, next) {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid order ID",
       });
-      res.redirect("/admin/orders");
-    } catch (err) {
-      res.send(err.message);
     }
-  });
+
+    const status = String(req.body?.status || "").trim().toLowerCase();
+    if (!isValidOrderStatus(status)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid order status",
+      });
+    }
+
+    const updated = await Order.findByIdAndUpdate(
+      req.params.id,
+      { status },
+      { new: true },
+    );
+    if (!updated) {
+      return res.status(404).json({
+        success: false,
+        message: "Order not found",
+      });
+    }
+
+    return res.redirect("/admin/orders");
+  } catch (err) {
+    return next(err);
+  }
+});
 
 module.exports = router;

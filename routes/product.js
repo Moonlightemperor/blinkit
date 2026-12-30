@@ -1,10 +1,12 @@
 const express = require("express");
 const router = express.Router();
+const mongoose = require("mongoose");
 const { Product, validateProduct } = require("../Models/ProductModel");
-const { Category, validateCategory } = require("../Models/category");
+const { Category } = require("../Models/category");
 const upload = require("../config/multer_config");
 const { validateAdmin, userIsLoggedIn } = require("../middlewares/admin");
 const { Cart } = require("../Models/cart");
+const { escapeRegex } = require("../utils/pricing");
 
 function detectImageMimeType(buffer) {
   if (!buffer || buffer.length < 4) return "image/jpeg";
@@ -54,6 +56,10 @@ const STATIC_PRODUCT_IMAGES = {
 
 router.get("/image/:id", async function (req, res) {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).send("Invalid product ID");
+    }
+
     const product = await Product.findById(req.params.id).select("name image").lean();
     if (!product) {
       return res.status(404).send("Image not found");
@@ -71,8 +77,7 @@ router.get("/image/:id", async function (req, res) {
     }
 
     let imgBuffer = product.image;
-    // Extract native buffer if Mongoose lean() returned a BSON Binary object
-    if (imgBuffer && imgBuffer._bsontype === 'Binary') {
+    if (imgBuffer && imgBuffer._bsontype === "Binary") {
       imgBuffer = imgBuffer.buffer;
     } else if (imgBuffer && imgBuffer.buffer && Buffer.isBuffer(imgBuffer.buffer)) {
       imgBuffer = imgBuffer.buffer;
@@ -86,138 +91,172 @@ router.get("/image/:id", async function (req, res) {
   }
 });
 
-router.get("/search", userIsLoggedIn, async function (req, res) {
+router.get("/search", userIsLoggedIn, async function (req, res, next) {
   try {
-    const query = req.query.q || "";
-    let cart = await Cart.findOne({ user: req.session.passport.user }).lean();
-    
-    // Find products matching the query case-insensitively
-    const products = await Product.find({ 
-      name: { $regex: query, $options: "i" } 
-    }).select("name price category").lean();
+    const query = String(req.query.q || "").trim().slice(0, 100);
+    const cart = await Cart.findOne({ user: req.session.passport.user }).lean();
 
-    res.render("search", {
+    const filter = query
+      ? { name: { $regex: escapeRegex(query), $options: "i" } }
+      : {};
+    const products = await Product.find(filter)
+      .select("name price category")
+      .lean();
+
+    return res.render("search", {
       products,
       query,
-      somethingInCart: cart && cart.products && cart.products.length > 0,
+      somethingInCart: Boolean(cart && cart.products && cart.products.length > 0),
       cartCount: cart?.products?.length || 0,
     });
   } catch (error) {
-    res.status(500).send("Error searching products");
+    return next(error);
   }
 });
 
-router.get("/category/:category", userIsLoggedIn, async function (req, res) {
+router.get("/category/:category", userIsLoggedIn, async function (req, res, next) {
   try {
-    const category = req.params.category;
-    let cart = await Cart.findOne({ user: req.session.passport.user }).lean();
-    
-    // Find products matching the category case-insensitively
-    const products = await Product.find({ 
-      category: { $regex: new RegExp("^" + category + "$", "i") } 
-    }).select("name price category").lean();
+    const category = String(req.params.category || "").trim().slice(0, 60);
+    const cart = await Cart.findOne({ user: req.session.passport.user }).lean();
 
-    res.render("search", {
+    const products = await Product.find({
+      category: { $regex: new RegExp(`^${escapeRegex(category)}$`, "i") },
+    })
+      .select("name price category")
+      .lean();
+
+    return res.render("search", {
       products,
       query: category,
-      somethingInCart: cart && cart.products && cart.products.length > 0,
+      somethingInCart: Boolean(cart && cart.products && cart.products.length > 0),
       cartCount: cart?.products?.length || 0,
     });
   } catch (error) {
-    res.status(500).send("Error searching products by category");
+    return next(error);
   }
 });
 
-router.get("/", userIsLoggedIn, async function (req, res) {
-  let somethingInCart = false;
-  const [products, cart, rnproducts] = await Promise.all([
-    Product.aggregate([
-      {
-        $project: {
-          name: 1,
-          price: 1,
-          category: 1,
+router.get("/", userIsLoggedIn, async function (req, res, next) {
+  try {
+    const [products, cart, rnproducts] = await Promise.all([
+      Product.aggregate([
+        { $project: { name: 1, price: 1, category: 1 } },
+        { $sort: { _id: -1 } },
+        { $group: { _id: "$category", products: { $push: "$$ROOT" } } },
+        {
+          $project: {
+            category: "$_id",
+            products: { $slice: ["$products", 6] },
+            _id: 0,
+          },
         },
-      },
-      { $sort: { _id: -1 } },
-      {
-        $group: {
-          _id: "$category",
-          products: { $push: "$$ROOT" },
-        },
-      },
-      {
-        $project: {
-          category: "$_id",
-          products: { $slice: ["$products", 6] },
-          _id: 0,
-        },
-      },
-    ]),
-    Cart.findOne({ user: req.session.passport.user }).lean(),
-    Product.aggregate([{ $project: { name: 1, price: 1 } }, { $sample: { size: 2 } }]),
-  ]);
+      ]),
+      Cart.findOne({ user: req.session.passport.user }).lean(),
+      Product.aggregate([
+        { $project: { name: 1, price: 1 } },
+        { $sample: { size: 2 } },
+      ]),
+    ]);
 
-  if (cart && cart.products.length > 0) somethingInCart = true;
+    const finalResult = {};
+    products.forEach((item) => {
+      finalResult[item.category] = item.products;
+    });
 
-  const finalResult = {};
-
-  products.forEach((item) => {
-    finalResult[item.category] = item.products;
-  });
-
-  res.render("index", {
-    products: finalResult,
-    rnproducts,
-    somethingInCart,
-    cartCount: cart?.products?.length || 0,
-  });
+    return res.render("index", {
+      products: finalResult,
+      rnproducts,
+      somethingInCart: Boolean(cart && cart.products && cart.products.length > 0),
+      cartCount: cart?.products?.length || 0,
+    });
+  } catch (error) {
+    return next(error);
+  }
 });
 
-router.get("/delete/:id", validateAdmin, async function (req, res) {
-  if (req.user.admin) {
+router.get("/delete/:id", validateAdmin, async function (req, res, next) {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid product ID",
+      });
+    }
+
     await Product.findOneAndDelete({ _id: req.params.id });
-    res.redirect("/admin/products");
+    return res.redirect("/admin/products");
+  } catch (error) {
+    return next(error);
   }
-  res.send("you are not allowed to delete this product");
 });
 
-router.post("/delete", validateAdmin, async function (req, res) {
-  if (req.user.admin) {
-    await Product.findOneAndDelete({ _id: req.body.product_id });
-    res.redirect("back");
+router.post("/delete", validateAdmin, async function (req, res, next) {
+  try {
+    const productId = req.body?.product_id;
+    if (!mongoose.Types.ObjectId.isValid(productId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid product ID",
+      });
+    }
+
+    await Product.findOneAndDelete({ _id: productId });
+    return res.redirect(req.get("Referrer") || "/admin/products");
+  } catch (error) {
+    return next(error);
   }
-  res.send("you are not allowed to delete this product");
 });
 
-router.post("/", upload.single("image"), async function (req, res) {
-  let { name, price, category, stock, description, image } = req.body;
-  let { error } = validateProduct({
-    name,
-    price,
-    category,
-    stock,
-    description,
-    image,
-  });
+router.post(
+  "/",
+  validateAdmin,
+  upload.single("image"),
+  async function (req, res, next) {
+    try {
+      const { name, price, category, stock, description } = req.body;
+      const { error, value } = validateProduct({
+        name,
+        price,
+        category,
+        stock,
+        description,
+      });
 
-  if (error) return res.send(error.message);
+      if (error) {
+        return res.status(400).json({
+          success: false,
+          message: error.details[0].message,
+        });
+      }
 
-  let isCategory = await Category.findOne({ name: category });
-  if (!isCategory) {
-    await Category.create({ name: category });
-  }
+      if (!req.file || !req.file.buffer) {
+        return res.status(400).json({
+          success: false,
+          message: "Product image file is required",
+        });
+      }
 
-  await Product.create({
-    name,
-    price,
-    category,
-    image: req.file.buffer,
-    description,
-    stock,
-  });
+      const existingCategory = await Category.findOne({
+        name: value.category.toLowerCase(),
+      });
+      if (!existingCategory) {
+        await Category.create({ name: value.category.toLowerCase() });
+      }
 
-  res.redirect("/admin/dashboard");
-});
+      await Product.create({
+        name: value.name,
+        price: value.price,
+        category: value.category,
+        image: req.file.buffer,
+        description: value.description,
+        stock: value.stock ?? 0,
+      });
+
+      return res.redirect("/admin/dashboard");
+    } catch (error) {
+      return next(error);
+    }
+  },
+);
 
 module.exports = router;
