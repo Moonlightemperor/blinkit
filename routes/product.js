@@ -36,10 +36,37 @@ function detectImageMimeType(buffer) {
   return "image/jpeg";
 }
 
+const STATIC_PRODUCT_IMAGES = {
+  "paalak ke patte": "paalak-ke-patte.jpg",
+  "wheat flour": "wheat-flour.jpg",
+  "ashirvad aata": "ashirvad-aata.jpg",
+  "fresh milk (1 l)": "fresh-milk.jpg",
+  "classic paneer (200 g)": "classic-paneer.jpg",
+  "potato chips - spicy (52 g)": "spicy-potato-chips.jpg",
+  "aloo bhujia (200 g)": "aloo-bhujia.jpg",
+  "cola soft drink (750 ml)": "cola-soft-drink.jpg",
+  "energy drink (250 ml)": "energy-drink.jpg",
+  "cream beauty bathing bar": "cream-beauty-bathing-bar.jpg",
+  "strong teeth toothpaste": "strong-teeth-toothpaste.jpg",
+  "premium wheat atta (5 kg)": "premium-wheat-atta.jpg",
+  "iodised salt (1 kg)": "iodised-salt.jpg",
+};
+
 router.get("/image/:id", async function (req, res) {
   try {
-    const product = await Product.findById(req.params.id).select("image").lean();
-    if (!product || !product.image) {
+    const product = await Product.findById(req.params.id).select("name image").lean();
+    if (!product) {
+      return res.status(404).send("Image not found");
+    }
+
+    const staticFile =
+      product.name && STATIC_PRODUCT_IMAGES[product.name.trim().toLowerCase()];
+    if (staticFile) {
+      res.set("Cache-Control", "public, max-age=86400");
+      return res.redirect(302, `/images/products/${staticFile}`);
+    }
+
+    if (!product.image) {
       return res.status(404).send("Image not found");
     }
 
